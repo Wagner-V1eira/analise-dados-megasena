@@ -1,8 +1,11 @@
 pandas
-google-generativeai
+google-genai
 tabulate
 rich
 matplotlib
 seaborn
 numpy
 python-dotenv
+openpyxl
+scikit-learn
+mlxtend
