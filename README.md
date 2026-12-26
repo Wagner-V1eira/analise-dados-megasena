@@ -1,19 +1,28 @@
-# Análise de Dados da Mega Sena com IA
+# Análise de Dados da Mega-Sena com IA & Machine Learning
 
-Este projeto é uma ferramenta de análise de dados para os sorteios da Mega Sena. Ele utiliza bibliotecas de ciência de dados do Python para processar o histórico de resultados e integra a Inteligência Artificial do Google (Gemini) para fornecer insights e análises estatísticas avançadas.
+Este projeto é uma ferramenta completa de análise estatística, ciência de dados e Machine Learning para os sorteios da Mega-Sena. Ele processa automaticamente a planilha oficial de resultados da Caixa, aplica técnicas exploratórias, agrupamento (**K-Means**) e regras de associação (**Apriori**), além de integrar a Inteligência Artificial do Google (**Gemini**) para gerar insights, palpites estratégicos e avaliações personalizadas de jogos.
 
 ## 🚀 Funcionalidades
 
-- **Carregamento de Dados**: Leitura e processamento de arquivos CSV com histórico de sorteios.
-- **Análise Estatística**: Cálculo de frequência de números, dezenas mais e menos sorteadas.
-- **Visualização de Dados**: Geração de gráficos de barras para visualizar a frequência dos números.
-- **Integração com IA**: Utiliza o Google Gemini para responder perguntas sobre os dados e gerar insights.
-- **Interface Interativa**: Menu de opções no terminal para fácil navegação.
+- **Limpeza Automática de Dados**: Lê a planilha oficial `megasena.xlsx`, filtra apenas as 8 colunas essenciais (`Concurso`, `Data do Sorteio` e `Bola1` a `Bola6`), remove linhas inválidas/duplicadas e gera automaticamente o `megasena.csv` limpo sempre que a planilha for atualizada.
+- **Análise Estatística**: Cálculo de frequência das 60 dezenas, Top 10 mais e menos sorteadas e proporção de pares vs. ímpares.
+- **Visualização de Dados**: Gráficos de barras (frequência e atrasos), mapa de calor (heatmap no formato 6x10 do volante), repetência, distribuição de primos/Fibonacci e dispersão de clusters.
+- **Análise de Padrões**: Números primos, sequência de Fibonacci, ciclos das dezenas (identificando quais faltam para fechar o ciclo) e repetência entre concursos consecutivos.
+- **Machine Learning — Agrupamento (K-Means)**: Agrupa os sorteios históricos em perfis comportamentais com base em soma, pares, primos, Fibonacci e pares consecutivos, com visualização gráfica de dispersão.
+- **Machine Learning — Regras de Associação (Apriori)**: Minera pares de dezenas com maior coocorrência histórica ordenados por **Lift** e **Confiança** (sem duplicidades espelhadas).
+- **Integração com IA (Google Gemini)**: Utiliza o SDK oficial `google-genai` (`gemini-3.5-flash-lite`) cruzando estatística clássica + K-Means + Apriori para gerar palpites estratégicos e avaliar jogos personalizados digitados pelo usuário.
+- **Interface Interativa**: Menu completo no terminal com 14 opções de navegação.
+
+## 🛠️ Tecnologias Utilizadas
+
+- **Dados e Visualização**: `pandas`, `numpy`, `matplotlib`, `seaborn`, `openpyxl`, `tabulate`, `rich`
+- **Machine Learning**: `scikit-learn` (K-Means, StandardScaler) e `mlxtend` (Apriori, Association Rules)
+- **Inteligência Artificial**: `google-genai` e `python-dotenv`
 
 ## 📋 Pré-requisitos
 
-- Python 3.8 ou superior instalado.
-- Uma conta no Google para gerar a chave da API do Gemini.
+- Python 3.10 ou superior instalado.
+- Uma conta no Google para gerar a chave da API do Gemini (plano gratuito disponível).
 
 ## 🔧 Instalação
 
@@ -22,7 +31,7 @@ Siga os passos abaixo para configurar o ambiente de desenvolvimento.
 ### 1. Clonar o Repositório
 
 ```bash
-git clone https://github.com/Wagner-V1eira/analise-dados-megasena.git
+git clone [https://github.com/Wagner-V1eira/analise-dados-megasena.git](https://github.com/Wagner-V1eira/analise-dados-megasena.git)
 cd analise-dados-megasena
 ```
 
@@ -56,41 +65,42 @@ Para utilizar as funcionalidades de IA, você precisará de uma chave de API do 
 
 ### Passo a Passo para Obter a Chave:
 
-1.  Acesse o [Google AI Studio](https://aistudio.google.com/).
-2.  Faça login com sua conta do Google.
-3.  Clique no botão **"Get API key"** (ou "Criar chave de API") no menu lateral ou superior.
-4.  Clique em **"Create API key in new project"**.
-5.  Copie a chave gerada (ela começa com `AIza...`).
+1. Acesse o [Google AI Studio](https://aistudio.google.com/).
+2. Faça login com sua conta do Google.
+3. Clique no botão **"Get API key"** (ou "Criar chave de API").
+4. Clique em **"Create API key"** e copie a chave gerada (ela começa com `AIza...`).
 
 ### Configurando o Projeto:
 
-1.  Na pasta raiz do projeto, você encontrará um arquivo chamado `.env.example`.
-2.  Renomeie este arquivo para `.env` ou crie um novo arquivo `.env` e copie o conteúdo.
-3.  Abra o arquivo `.env` em um editor de texto.
-4.  Substitua `Sua_Chave_Aqui` pela chave que você copiou do Google AI Studio.
-
-O arquivo `.env` deve ficar assim:
+1. Na pasta raiz do projeto, renomeie ou copie o arquivo `.env.example` para `.env`.
+2. Abra o arquivo `.env` e substitua pelo valor da sua chave:
 
 ```env
 GOOGLE_API_KEY=Sua_Chave_Secreta_Aqui
 ```
 
-> **Nota:** O arquivo `.env` contém informações sensíveis e **não deve** ser compartilhado ou enviado para o GitHub. Ele já está configurado no `.gitignore` para ser ignorado.
+> **Nota:** O arquivo `.env` contém informações sensíveis e **não deve** ser compartilhado ou enviado para o GitHub. Ele já está listado no `.gitignore`.
 
 ## ▶️ Como Executar
 
-Certifique-se de que o ambiente virtual está ativado e o arquivo `megasena.csv` está na pasta do projeto.
+1. Baixe a planilha oficial de resultados da Mega-Sena no site da Caixa e salve na pasta do projeto como `megasena.xlsx` (ou utilize o `megasena.csv` já limpo).
+2. Com o ambiente virtual ativado, execute:
 
 ```bash
-python mega.py
+python3 mega.py
 ```
 
-Siga as instruções apresentadas no menu do terminal para interagir com a ferramenta.
+Sempre que você substituir o `megasena.xlsx` por uma versão mais recente, o script detecta a atualização automaticamente e recria o `megasena.csv` limpo antes de abrir o menu.
 
 ## 📂 Estrutura do Projeto
 
-- `mega.py`: Código fonte principal da aplicação.
-- `megasena.csv`: Arquivo de dados com os resultados (necessário baixar ou atualizar).
+- `mega.py`: Código-fonte principal da aplicação.
+- `megasena.xlsx`: Planilha oficial da Caixa (entrada para limpeza automática).
+- `megasena.csv`: Base de dados limpa com as 8 colunas essenciais (gerada automaticamente).
 - `requirements.txt`: Lista de dependências do Python.
-- `.env`: Arquivo de configuração de variáveis de ambiente (não versionado).
+- `.env.example`: Modelo de configuração das variáveis de ambiente.
+- `.env`: Arquivo local com sua chave de API (não versionado).
 - `.gitignore`: Arquivos e pastas ignorados pelo Git.
+- `README.md`: Documentação do projeto.
+
+> **Aviso:** Este projeto tem fins puramente educacionais e de estudo em Ciência de Dados e Machine Learning. Loterias são eventos aleatórios e análises estatísticas não garantem premiação. Jogue conscientemente.
