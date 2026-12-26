@@ -1,6 +1,6 @@
 # Análise de Dados da Mega-Sena com IA & Machine Learning
 
-Este projeto é uma ferramenta completa de análise estatística, ciência de dados e Machine Learning para os sorteios da Mega-Sena. Ele processa automaticamente a planilha oficial de resultados da Caixa, aplica técnicas exploratórias, agrupamento (**K-Means**) e regras de associação (**Apriori**), além de integrar a Inteligência Artificial do Google (**Gemini**) para gerar insights, palpites estratégicos e avaliações personalizadas de jogos.
+Este projeto é uma ferramenta completa de análise estatística, ciência de dados e Machine Learning para os sorteios da Mega-Sena. Ele processa automaticamente a planilha oficial de resultados da Caixa, aplica técnicas exploratórias, agrupamento (**K-Means**), regras de associação (**Apriori**), validação estatística (**Qui-Quadrado**) e **Backtesting histórico completo**, além de integrar a Inteligência Artificial do Google (**Gemini**) com saída estruturada e auditoria automática em Python.
 
 ## 🚀 Funcionalidades
 
@@ -10,14 +10,17 @@ Este projeto é uma ferramenta completa de análise estatística, ciência de da
 - **Análise de Padrões**: Números primos, sequência de Fibonacci, ciclos das dezenas (identificando quais faltam para fechar o ciclo) e repetência entre concursos consecutivos.
 - **Machine Learning — Agrupamento (K-Means)**: Agrupa os sorteios históricos em perfis comportamentais com base em soma, pares, primos, Fibonacci e pares consecutivos, com visualização gráfica de dispersão.
 - **Machine Learning — Regras de Associação (Apriori)**: Minera pares de dezenas com maior coocorrência histórica ordenados por **Lift** e **Confiança** (sem duplicidades espelhadas).
-- **Integração com IA (Google Gemini)**: Utiliza o SDK oficial `google-genai` (`gemini-3.5-flash-lite`) cruzando estatística clássica + K-Means + Apriori para gerar palpites estratégicos e avaliar jogos personalizados digitados pelo usuário.
-- **Interface Interativa**: Menu completo no terminal com 14 opções de navegação.
+- **Teste de Aleatoriedade (Qui-Quadrado)**: Aplica o teste $\chi^2$ de aderência (`scipy`) para avaliar matematicamente se a distribuição das dezenas segue uniformidade ou apresenta desvios estatisticamente significativos (`p-value`).
+- **Backtesting Histórico Completo**: Simula toda a base histórica passo a passo (após aquecimento inicial de 100 concursos, sem vazamento de dados futuros), comparando o desempenho real de estratégias (*Aleatória*, *Quentes + Equilíbrio 3P/3I* e *Mais Atrasadas*).
+- **Integração com IA & Auditoria Automática (Google Gemini + Pydantic)**: Utiliza o SDK oficial `google-genai` (`gemini-3.5-flash-lite`) com **Structured Outputs** (`pydantic`), cruzando estatística clássica + K-Means + Apriori + Qui-Quadrado + Backtesting. Cada palpite gerado pela IA é auditado automaticamente pelo Python (soma, paridade, primos, Fibonacci e repetência) antes da exibição.
+- **Análise de Jogo Personalizado**: Permite digitar um jogo de 6 dezenas para receber diagnóstico estatístico completo e avaliação da IA.
+- **Interface Interativa**: Menu completo no terminal com 16 opções de navegação.
 
 ## 🛠️ Tecnologias Utilizadas
 
 - **Dados e Visualização**: `pandas`, `numpy`, `matplotlib`, `seaborn`, `openpyxl`, `tabulate`, `rich`
-- **Machine Learning**: `scikit-learn` (K-Means, StandardScaler) e `mlxtend` (Apriori, Association Rules)
-- **Inteligência Artificial**: `google-genai` e `python-dotenv`
+- **Estatística e Machine Learning**: `scipy` (Teste Qui-Quadrado), `scikit-learn` (K-Means, StandardScaler) e `mlxtend` (Apriori, Association Rules)
+- **Inteligência Artificial e Validação**: `google-genai`, `pydantic` e `python-dotenv`
 
 ## 📋 Pré-requisitos
 
