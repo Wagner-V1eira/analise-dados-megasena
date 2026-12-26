@@ -11,6 +11,10 @@ import numpy as np
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
 from mlxtend.frequent_patterns import apriori, association_rules
+import random
+from scipy.stats import chisquare
+from google.genai import types
+from pydantic import BaseModel
 
 load_dotenv()
 
@@ -398,6 +402,137 @@ def analisar_associacao_apriori(df_dezenas, min_support=0.01, top_n=15):
     ))
     print("\n💡 Leitura rápida: na Mega-Sena o Lift esperado ao acaso é ~0.847; valores acima de 1.0 indicam pares com forte coocorrência histórica.")
 
+def calcular_qui_quadrado(series_numeros):
+    """Calcula as métricas do teste Qui-Quadrado de uniformidade."""
+    contagem = series_numeros.value_counts().reindex(range(1, 61), fill_value=0)
+    total_bolas = int(contagem.sum())
+    esperado = total_bolas / 60
+    estatistica, p_valor = chisquare(f_obs=contagem.values, f_exp=[esperado] * 60)
+
+    return {
+        "total_bolas": total_bolas,
+        "esperado": round(float(esperado), 2),
+        "mais_sorteado": (int(contagem.idxmax()), int(contagem.max())),
+        "menos_sorteado": (int(contagem.idxmin()), int(contagem.min())),
+        "chi2": round(float(estatistica), 4),
+        "p_value": round(float(p_valor), 4),
+    }
+
+
+def testar_aleatoriedade_qui_quadrado(series_numeros):
+    """Exibe o teste Qui-Quadrado de aderência para verificar se os sorteios seguem distribuição uniforme."""
+    print("\n--- TESTE ESTATÍSTICO DE ALEATORIEDADE (QUI-QUADRADO) ---")
+
+    res = calcular_qui_quadrado(series_numeros)
+    mais_num, mais_qtd = res["mais_sorteado"]
+    menos_num, menos_qtd = res["menos_sorteado"]
+
+    tabela = [
+        ["Total de bolas sorteadas", res["total_bolas"]],
+        ["Frequência esperada por dezena", f"{res['esperado']:.2f}"],
+        ["Dezena mais sorteada", f"{mais_num:02d} ({mais_qtd}x)"],
+        ["Dezena menos sorteada", f"{menos_num:02d} ({menos_qtd}x)"],
+        ["Estatística Qui-Quadrado (χ²)", f"{res['chi2']:.4f}"],
+        ["p-value", f"{res['p_value']:.4f}"],
+    ]
+    print(tabulate(tabela, headers=["Métrica", "Resultado"], tablefmt="fancy_grid"))
+
+    if res["p_value"] > 0.05:
+        print("\n✅ Conclusão (α = 0.05): Não há evidência estatística de vício.")
+        print("   As diferenças entre dezenas 'quentes' e 'frias' estão dentro do esperado pelo acaso.")
+    else:
+        print("\n⚠️ Conclusão (α = 0.05): Há desvio estatisticamente significativo em relação à uniformidade.")
+
+
+def _rodar_simulacao_backtesting(df_dezenas, warmup=100):
+    """Executa a simulação incremental em toda a base após o warmup e retorna as métricas."""
+    total_linhas = len(df_dezenas)
+    if total_linhas <= warmup:
+        return 0, {}
+
+    rng = random.Random(42)
+    freq = {n: 0 for n in range(1, 61)}
+    ultima_aparicao = {n: -1 for n in range(1, 61)}
+
+    for i in range(warmup):
+        for num in df_dezenas.iloc[i].dropna().astype(int):
+            freq[num] += 1
+            ultima_aparicao[num] = i
+
+    estrategias = {
+        "Aleatória (Controle)": {"acertos": [], "quadras": 0, "quinas": 0, "senas": 0},
+        "Quentes + Equilíbrio (3P/3I)": {"acertos": [], "quadras": 0, "quinas": 0, "senas": 0},
+        "Mais Atrasadas (Regressão)": {"acertos": [], "quadras": 0, "quinas": 0, "senas": 0},
+    }
+
+    for i in range(warmup, total_linhas):
+        resultado_real = set(df_dezenas.iloc[i].dropna().astype(int))
+
+        jogo_aleatorio = set(rng.sample(range(1, 61), 6))
+
+        ordenados_freq = sorted(freq.keys(), key=lambda n: freq[n], reverse=True)
+        top_pares = [n for n in ordenados_freq if n % 2 == 0][:12]
+        top_impares = [n for n in ordenados_freq if n % 2 != 0][:12]
+        jogo_quentes = set(rng.sample(top_pares, 3) + rng.sample(top_impares, 3))
+
+        atrasos_atuais = {
+            n: (i - 1 - ultima_aparicao[n]) if ultima_aparicao[n] != -1 else i
+            for n in range(1, 61)
+        }
+        top_atrasadas = sorted(atrasos_atuais.keys(), key=lambda n: atrasos_atuais[n], reverse=True)[:12]
+        jogo_atrasadas = set(rng.sample(top_atrasadas, 6))
+
+        jogos = {
+            "Aleatória (Controle)": jogo_aleatorio,
+            "Quentes + Equilíbrio (3P/3I)": jogo_quentes,
+            "Mais Atrasadas (Regressão)": jogo_atrasadas,
+        }
+
+        for nome, jogo in jogos.items():
+            acertos = len(jogo.intersection(resultado_real))
+            estrategias[nome]["acertos"].append(acertos)
+            if acertos == 4:
+                estrategias[nome]["quadras"] += 1
+            elif acertos == 5:
+                estrategias[nome]["quinas"] += 1
+            elif acertos == 6:
+                estrategias[nome]["senas"] += 1
+
+        for num in resultado_real:
+            freq[num] += 1
+            ultima_aparicao[num] = i
+
+    return total_linhas - warmup, estrategias
+
+
+def executar_backtesting(df_dezenas, warmup=100):
+    """Exibe o resultado do backtesting histórico completo."""
+    qtd_simulados, estrategias = _rodar_simulacao_backtesting(df_dezenas, warmup=warmup)
+    if qtd_simulados == 0:
+        print("Base histórica insuficiente para executar o backtesting.")
+        return
+
+    print(f"\n--- BACKTESTING HISTÓRICO COMPLETO ({qtd_simulados} CONCURSOS) ---")
+    print(f"Usando os {warmup} primeiros sorteios como base inicial e simulando o restante passo a passo...")
+
+    tabela = []
+    for nome, dados in estrategias.items():
+        tabela.append([
+            nome,
+            f"{np.mean(dados['acertos']):.4f}",
+            max(dados["acertos"]),
+            dados["quadras"],
+            dados["quinas"],
+            dados["senas"],
+        ])
+
+    print(f"\nResultado comparativo em {qtd_simulados} concursos simulados:")
+    print(tabulate(
+        tabela,
+        headers=["Estratégia", "Média Acertos", "Máx Acertos", "Quadras", "Quinas", "Senas"],
+        tablefmt="fancy_grid"
+    ))
+
 def analise_estatistica(series_numeros):
     """Gera estatísticas matemáticas."""
     contagem = series_numeros.value_counts()
@@ -416,13 +551,21 @@ def analise_estatistica(series_numeros):
     }
     return stats
 
-def consultar_gemini(stats, df_dezenas):
-    """Envia os dados estatísticos e de Machine Learning para a IA analisar."""
+class PalpiteMega(BaseModel):
+    tipo: str
+    dezenas: list[int]
+    justificativa: str
+
+class RespostaGeminiMega(BaseModel):
+    palpites: list[PalpiteMega]
+
+def consultar_gemini(stats, df_dezenas, series_numeros):
+    """Envia os dados estatísticos, Machine Learning e validações para a IA analisar e audita os palpites."""
     if not TEM_IA:
         print("\n[ERRO] Configure a chave de API no arquivo .env para usar esta função.")
         return
 
-    print("\n--- Analisando dados com Gemini (Estatística + K-Means + Apriori)... (aguarde) ---")
+    print("\n--- Analisando dados com Gemini (Estatística + ML + Qui-Quadrado + Backtesting)... ---")
 
     ciclo_atual, _, faltam_no_ciclo = analisar_ciclo(df_dezenas)
 
@@ -444,6 +587,18 @@ def consultar_gemini(stats, df_dezenas):
         f"{sorted(list(r['antecedents']))} -> {sorted(list(r['consequents']))} (Conf: {r['confidence']*100:.1f}%, Lift: {r['lift']:.3f})"
         for _, r in regras_apriori.iterrows()
     ]
+
+    res_chi2 = calcular_qui_quadrado(series_numeros)
+    resumo_chi2 = {"chi2": res_chi2["chi2"], "p_value": res_chi2["p_value"]}
+
+    qtd_sim, dados_bt = _rodar_simulacao_backtesting(df_dezenas)
+    resumo_backtest = {
+        nome: {
+            "media_acertos": round(float(np.mean(d["acertos"])), 4),
+            "quadras": d["quadras"],
+        }
+        for nome, d in dados_bt.items()
+    }
 
     prompt = f"""
     Você é um cientista de dados sênior, especialista em análise de probabilidades e estatística de loterias.
@@ -474,9 +629,14 @@ def consultar_gemini(stats, df_dezenas):
   - O último sorteio pertenceu ao Cluster {ultimo_cluster}.
   - Top Associações de Dezenas (Apriori): {top_associacoes}
 
+6. **VALIDAÇÃO ESTATÍSTICA E BACKTESTING ({qtd_sim} concursos simulados):**
+  - Teste Qui-Quadrado (Uniformidade): {resumo_chi2}
+  - Desempenho histórico das estratégias no Backtesting: {resumo_backtest}
+  - Use esses dados para manter rigor estatístico nas justificativas (sem prometer certeza matemática ou "pressão obrigatória" de sorteio).
+
     **TAREFA DE ANÁLISE E SUGESTÃO:**
 
-    Com base nesses dados (incluindo os clusters do K-Means e as associações do Apriori), gere 3 palpites estratégicos de 6 dezenas:
+    Com base nesses dados (incluindo os clusters do K-Means e as associações do Apriori), gere 3 palpites estratégicos de exatamente 6 dezenas únicas entre 1 e 60 (em ordem crescente):
 
 1. **Palpite Técnico (O "Jogo Perfeito"):**
   - Deve respeitar rigorosamente os padrões de Primos ({moda_primos}), Fibonacci ({moda_fib}), Repetência ({moda_repetencia}) e alinhar-se a um dos clusters mais frequentes do K-Means.
@@ -490,26 +650,61 @@ def consultar_gemini(stats, df_dezenas):
   - Uma mistura inteligente entre os números mais frequentes (quentes), os atrasados e pelo menos um par forte identificado pelo Apriori.
 
     **SAÍDA ESPERADA:**
-  - Forneça os 3 jogos em uma tabela clara (dezenas em ordem crescente).
-  - Explique brevemente a lógica de cada jogo escolhido.
+  - Para cada um dos 3 palpites, preencha o campo `tipo`, a lista `dezenas` com 6 inteiros únicos em ordem crescente e uma `justificativa` breve e objetiva.
     """
 
     try:
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
-            contents=prompt
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=RespostaGeminiMega,
+            ),
         )
 
-        console = Console()
-        print("\n" + "=" * 40)
-        print("INSIGHTS DO GEMINI:")
-        print("=" * 40)
+        resultado = RespostaGeminiMega.model_validate_json(response.text)
+        ultimo_sorteio = set(df_dezenas.iloc[-1].dropna().astype(int))
 
-        md = Markdown(response.text)
-        console.print(md)
+        print("\n" + "=" * 60)
+        print("INSIGHTS DO GEMINI (VALIDADOS AUTOMATICAMENTE PELO PYTHON):")
+        print("=" * 60)
+
+        tabela_validada = []
+        for p in resultado.palpites:
+            dezenas = sorted(list(set(p.dezenas)))
+            valido = len(dezenas) == 6 and all(1 <= n <= 60 for n in dezenas)
+            soma = sum(dezenas)
+            pares = sum(1 for n in dezenas if n % 2 == 0)
+            impares = len(dezenas) - pares
+            primos = len(set(dezenas).intersection(PRIMOS))
+            fib = len(set(dezenas).intersection(FIBONACCI))
+            rep = len(set(dezenas).intersection(ultimo_sorteio))
+
+            tabela_validada.append([
+                p.tipo,
+                " - ".join(f"{n:02d}" for n in dezenas),
+                "✅" if valido else "⚠️",
+                soma,
+                f"{pares}P/{impares}I",
+                primos,
+                fib,
+                rep,
+            ])
+
+        print(tabulate(
+            tabela_validada,
+            headers=["Tipo de Jogo", "Dezenas", "OK", "Soma", "Par/Ímp", "Primos", "Fib", "Rep"],
+            tablefmt="fancy_grid"
+        ))
+
+        console = Console()
+        print("\n🧠 Justificativas da IA:")
+        for p in resultado.palpites:
+            console.print(Markdown(f"**{p.tipo}:** {p.justificativa}"))
 
     except Exception as e:
-        print(f"Erro na conexão com Gemini: {e}")
+        print(f"Erro na conexão ou validação com Gemini: {e}")
 
 def analisar_jogo_usuario(df_dezenas, stats):
     """Permite que o usuário digite um jogo e a IA analise."""
@@ -647,7 +842,9 @@ def menu():
         print("11. Analisar Meu Jogo")
         print("12. Análise de Agrupamento (K-Means)")
         print("13. Regras de Associação (Apriori)")
-        print("14. Sair")
+        print("14. Teste de Aleatoriedade (Qui-Quadrado)")
+        print("15. Backtesting Histórico de Estratégias")
+        print("16. Sair")
 
         escolha = input("\nEscolha uma opção: ")
 
@@ -673,7 +870,7 @@ def menu():
             print("\n--- ANÁLISE PAR vs ÍMPAR ---")
             print(tabulate(tabela_pares, headers=["Tipo", "Quantidade", "Porcentagem"], tablefmt="fancy_grid"))
         elif escolha == "4":
-            consultar_gemini(stats, df_dezenas)
+            consultar_gemini(stats, df_dezenas, series_numeros)
         elif escolha == "5":
             gerar_grafico_frequencia(series_numeros)
         elif escolha == "6":
@@ -699,6 +896,10 @@ def menu():
         elif escolha == "13":
             analisar_associacao_apriori(df_dezenas)
         elif escolha == "14":
+            testar_aleatoriedade_qui_quadrado(series_numeros)
+        elif escolha == "15":
+            executar_backtesting(df_dezenas)
+        elif escolha == "16":
             print("Jogue conscientemente! Boa sorte!")
             break
         else:
