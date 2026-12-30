@@ -15,6 +15,8 @@ import random
 from scipy.stats import chisquare
 from google.genai import types
 from pydantic import BaseModel
+import requests
+import time
 
 load_dotenv()
 
@@ -97,6 +99,101 @@ def carregar_dados(caminho_arquivo):
     except Exception as e:
         print(f"Erro ao ler arquivo CSV: {e}")
         return None, None
+
+def atualizar_resultados_api(caminho_csv="megasena.csv"):
+    """Consulta a API da Caixa (com anti-cache e sondagem direta) e baixa todos os concursos faltantes da Mega-Sena."""
+    if not os.path.exists(caminho_csv):
+        print(f"⚠️ Arquivo {caminho_csv} não encontrado para atualização.")
+        return False
+
+    url_base = "https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena"
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "application/json",
+        "Cache-Control": "no-cache",
+        "Pragma": "no-cache",
+    }
+
+    try:
+        df = pd.read_csv(caminho_csv)
+        col_concurso = df.columns[0]
+        col_data = df.columns[1]
+        cols_bolas = list(df.columns[2:8])
+
+        def montar_linha(dados):
+            dezenas = [int(d) for d in dados["listaDezenas"]]
+            linha = {
+                col_concurso: int(dados["numero"]),
+                col_data: dados["dataApuracao"],
+            }
+            for col, bola in zip(cols_bolas, dezenas):
+                linha[col] = bola
+            return linha
+
+        idx_ultimo = df[col_concurso].idxmax()
+        ultimo_local = int(df.loc[idx_ultimo, col_concurso])
+        data_local = df.loc[idx_ultimo, col_data]
+
+        print(f"\n🔄 Último registro local: Concurso {ultimo_local} ({data_local})")
+        print("🌐 Consultando novos resultados da Mega-Sena na Caixa...")
+
+        # 1. Consulta o endpoint geral com parâmetro anti-cache
+        resp = requests.get(f"{url_base}?t={int(time.time())}", headers=headers, timeout=10)
+        resp.raise_for_status()
+        dados_ultimo = resp.json()
+        ultimo_caixa = int(dados_ultimo["numero"])
+
+        novas_linhas = []
+
+        # 2. Baixa tudo o que falta até o ultimo_caixa reportado pelo endpoint geral
+        if ultimo_caixa > ultimo_local:
+            for num in range(ultimo_local + 1, ultimo_caixa + 1):
+                if num == ultimo_caixa:
+                    dados = dados_ultimo
+                else:
+                    r = requests.get(f"{url_base}/{num}", headers=headers, timeout=10)
+                    r.raise_for_status()
+                    dados = r.json()
+                    time.sleep(0.3)
+
+                novas_linhas.append(montar_linha(dados))
+                print(f"   ✔️ Concurso {num} ({dados['dataApuracao']}) baixado.")
+
+        # 3. Sondagem direta (+1) para furar eventual cache do endpoint geral
+        proximo = max(ultimo_local, ultimo_caixa) + 1
+        while True:
+            r = requests.get(f"{url_base}/{proximo}?t={int(time.time())}", headers=headers, timeout=10)
+            if r.status_code != 200:
+                break
+
+            dados_extra = r.json()
+            if not dados_extra or not dados_extra.get("listaDezenas"):
+                break
+
+            novas_linhas.append(montar_linha(dados_extra))
+            print(f"   ✔️ Concurso {proximo} ({dados_extra['dataApuracao']}) baixado (sondagem direta).")
+            proximo += 1
+            time.sleep(0.3)
+
+        if not novas_linhas:
+            print(f"✅ Jogos já estão atualizados! Última atualização registrada: Concurso {ultimo_local} em {data_local}.")
+            return False
+
+        df_novos = pd.DataFrame(novas_linhas)
+        df_atualizado = pd.concat([df, df_novos], ignore_index=True)
+        df_atualizado = df_atualizado.drop_duplicates(subset=[col_concurso]).sort_values(col_concurso)
+        df_atualizado.to_csv(caminho_csv, index=False)
+
+        ultimo_final = novas_linhas[-1]
+        print(f"\n🎉 Jogos atualizados com sucesso! Último registro no CSV: Concurso {ultimo_final[col_concurso]} ({ultimo_final[col_data]}).")
+        return True
+
+    except requests.exceptions.RequestException as e:
+        print(f"⚠️ Não foi possível conectar à API da Caixa agora: {e}")
+        return False
+    except Exception as e:
+        print(f"⚠️ Erro ao processar atualização automática: {e}")
+        return False
 
 def contar_pares_consecutivos(numeros_ordenados):
     """Conta quantos pares de números consecutivos existem no sorteio (ex: 14 e 15)."""
@@ -844,7 +941,8 @@ def menu():
         print("13. Regras de Associação (Apriori)")
         print("14. Teste de Aleatoriedade (Qui-Quadrado)")
         print("15. Backtesting Histórico de Estratégias")
-        print("16. Sair")
+        print("16. Atualizar Listas de Jogos (API Caixa)")
+        print("17. Sair")
 
         escolha = input("\nEscolha uma opção: ")
 
@@ -900,6 +998,11 @@ def menu():
         elif escolha == "15":
             executar_backtesting(df_dezenas)
         elif escolha == "16":
+            if atualizar_resultados_api(caminho):
+                series_numeros, df_dezenas = carregar_dados(caminho)
+                stats = analise_estatistica(series_numeros)
+                print("📊 Memória do sistema recarregada com os novos concursos!")
+        elif escolha == "17":
             print("Jogue conscientemente! Boa sorte!")
             break
         else:

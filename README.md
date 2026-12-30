@@ -1,10 +1,11 @@
 # Análise de Dados da Mega-Sena com IA & Machine Learning
 
-Este projeto é uma ferramenta completa de análise estatística, ciência de dados e Machine Learning para os sorteios da Mega-Sena. Ele processa automaticamente a planilha oficial de resultados da Caixa, aplica técnicas exploratórias, agrupamento (**K-Means**), regras de associação (**Apriori**), validação estatística (**Qui-Quadrado**) e **Backtesting histórico completo**, além de integrar a Inteligência Artificial do Google (**Gemini**) com saída estruturada e auditoria automática em Python.
+Este projeto é uma ferramenta completa de análise estatística, ciência de dados e Machine Learning para os sorteios da Mega-Sena. Ele processa automaticamente a planilha oficial de resultados da Caixa, sincroniza novos concursos diretamente via **API da Caixa**, aplica técnicas exploratórias, agrupamento (**K-Means**), regras de associação (**Apriori**), validação estatística (**Qui-Quadrado**) e **Backtesting histórico completo**, além de integrar a Inteligência Artificial do Google (**Gemini**) com saída estruturada e auditoria automática em Python.
 
 ## 🚀 Funcionalidades
 
 - **Limpeza Automática de Dados**: Lê a planilha oficial `megasena.xlsx`, filtra apenas as 8 colunas essenciais (`Concurso`, `Data do Sorteio` e `Bola1` a `Bola6`), remove linhas inválidas/duplicadas e gera automaticamente o `megasena.csv` limpo sempre que a planilha for atualizada.
+- **Atualização Online via API da Caixa**: Consulta a API oficial das Loterias Caixa (com proteção anti-cache e sondagem direta de concursos subsequentes), baixa automaticamente todos os resultados faltantes desde o último registro local, atualiza o `megasena.csv` e recarrega os dados na memória sem precisar reiniciar o programa.
 - **Análise Estatística**: Cálculo de frequência das 60 dezenas, Top 10 mais e menos sorteadas e proporção de pares vs. ímpares.
 - **Visualização de Dados**: Gráficos de barras (frequência e atrasos), mapa de calor (heatmap no formato 6x10 do volante), repetência, distribuição de primos/Fibonacci e dispersão de clusters.
 - **Análise de Padrões**: Números primos, sequência de Fibonacci, ciclos das dezenas (identificando quais faltam para fechar o ciclo) e repetência entre concursos consecutivos.
@@ -14,11 +15,11 @@ Este projeto é uma ferramenta completa de análise estatística, ciência de da
 - **Backtesting Histórico Completo**: Simula toda a base histórica passo a passo (após aquecimento inicial de 100 concursos, sem vazamento de dados futuros), comparando o desempenho real de estratégias (*Aleatória*, *Quentes + Equilíbrio 3P/3I* e *Mais Atrasadas*).
 - **Integração com IA & Auditoria Automática (Google Gemini + Pydantic)**: Utiliza o SDK oficial `google-genai` (`gemini-3.5-flash-lite`) com **Structured Outputs** (`pydantic`), cruzando estatística clássica + K-Means + Apriori + Qui-Quadrado + Backtesting. Cada palpite gerado pela IA é auditado automaticamente pelo Python (soma, paridade, primos, Fibonacci e repetência) antes da exibição.
 - **Análise de Jogo Personalizado**: Permite digitar um jogo de 6 dezenas para receber diagnóstico estatístico completo e avaliação da IA.
-- **Interface Interativa**: Menu completo no terminal com 16 opções de navegação.
+- **Interface Interativa**: Menu completo no terminal com 17 opções de navegação.
 
 ## 🛠️ Tecnologias Utilizadas
 
-- **Dados e Visualização**: `pandas`, `numpy`, `matplotlib`, `seaborn`, `openpyxl`, `tabulate`, `rich`
+- **Dados, API e Visualização**: `pandas`, `numpy`, `requests`, `matplotlib`, `seaborn`, `openpyxl`, `tabulate`, `rich`
 - **Estatística e Machine Learning**: `scipy` (Teste Qui-Quadrado), `scikit-learn` (K-Means, StandardScaler) e `mlxtend` (Apriori, Association Rules)
 - **Inteligência Artificial e Validação**: `google-genai`, `pydantic` e `python-dotenv`
 
@@ -93,13 +94,14 @@ GOOGLE_API_KEY=Sua_Chave_Secreta_Aqui
 python3 mega.py
 ```
 
-Sempre que você substituir o `megasena.xlsx` por uma versão mais recente, o script detecta a atualização automaticamente e recria o `megasena.csv` limpo antes de abrir o menu.
+- **Atualização via API (Recomendado):** Com o programa aberto, basta escolher a **opção 16** no menu para baixar automaticamente todos os concursos novos direto da Caixa e recarregar as análises na hora.
+- **Atualização via Excel:** Caso substitua o `megasena.xlsx` por uma versão mais recente, o script também detecta a alteração automaticamente e recria o `megasena.csv` limpo antes de abrir o menu.
 
 ## 📂 Estrutura do Projeto
 
 - `mega.py`: Código-fonte principal da aplicação.
-- `megasena.xlsx`: Planilha oficial da Caixa (entrada para limpeza automática).
-- `megasena.csv`: Base de dados limpa com as 8 colunas essenciais (gerada automaticamente).
+- `megasena.xlsx`: Planilha oficial da Caixa (entrada inicial para limpeza automática).
+- `megasena.csv`: Base de dados limpa com as 8 colunas essenciais (gerada e atualizada automaticamente).
 - `requirements.txt`: Lista de dependências do Python.
 - `.env.example`: Modelo de configuração das variáveis de ambiente.
 - `.env`: Arquivo local com sua chave de API (não versionado).
